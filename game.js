@@ -148,7 +148,7 @@
   const input = new InputManager(canvas);
 
   // =========================================================================
-  // Offscreen Procedural Kiln Chamber Backdrop
+  // Offscreen Procedural Side-View Kiln Chamber Backdrop
   // =========================================================================
   function createKilnBackdrop() {
     const off = document.createElement("canvas");
@@ -156,44 +156,178 @@
     off.height = H;
     const octx = off.getContext("2d");
 
-    // Deep kiln brick chamber base
-    const bgGrad = octx.createRadialGradient(CX, CY, 60, CX, CY, 680);
-    bgGrad.addColorStop(0, "#3a1b10");
-    bgGrad.addColorStop(0.45, "#23110c");
-    bgGrad.addColorStop(1, "#0d0605");
+    // 1. Deep kiln chamber base gradient (side-view interior)
+    const bgGrad = octx.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, "#120907");
+    bgGrad.addColorStop(0.45, "#24110b");
+    bgGrad.addColorStop(0.82, "#34170d");
+    bgGrad.addColorStop(1, "#190b07");
     octx.fillStyle = bgGrad;
     octx.fillRect(0, 0, W, H);
 
-    // Refractory brick courses
-    const brickW = 64;
-    const brickH = 28;
+    // 2. Ceramic refractory brick walls with mortar & subtle ceramic speckle
+    const brickW = 68;
+    const brickH = 30;
     for (let row = 0; row < Math.ceil(H / brickH); row++) {
       const y = row * brickH;
       const offset = (row % 2) * (brickW * 0.5);
       for (let col = -1; col < Math.ceil(W / brickW) + 1; col++) {
         const x = col * brickW + offset;
         const dist = Math.hypot(x + brickW * 0.5 - CX, y + brickH * 0.5 - CY);
-        const heat = Math.max(0, 1 - dist / 620);
-        const shade = 20 + Math.floor(heat * 28 + ((row * 13 + col * 7) % 10));
-        octx.fillStyle = `rgb(${shade + 16}, ${Math.floor(shade * 0.55)}, ${Math.floor(shade * 0.42)})`;
+        const heat = Math.max(0, 1 - dist / 640);
+        const variation = ((row * 17 + col * 11) % 14) - 7;
+        const r = Math.min(255, Math.max(18, 34 + Math.floor(heat * 42) + variation));
+        const g = Math.min(255, Math.max(10, 16 + Math.floor(heat * 20) + Math.floor(variation * 0.5)));
+        const b = Math.min(255, Math.max(8, 12 + Math.floor(heat * 10)));
+
+        octx.fillStyle = `rgb(${r}, ${g}, ${b})`;
         octx.fillRect(x + 2, y + 2, brickW - 4, brickH - 4);
 
-        // Subtle ceramic glaze highlight on inner bricks
-        octx.fillStyle = `rgba(255, 145, 70, ${0.03 + heat * 0.06})`;
+        // Top bevel highlight & bottom shadow on each ceramic brick
+        octx.fillStyle = `rgba(255, 165, 95, ${0.04 + heat * 0.08})`;
         octx.fillRect(x + 3, y + 3, brickW - 6, 3);
+        octx.fillStyle = "rgba(0, 0, 0, 0.35)";
+        octx.fillRect(x + 3, y + brickH - 5, brickW - 6, 2);
+
+        // Subtle ceramic speckle texture
+        if ((row + col) % 3 === 0) {
+          octx.fillStyle = `rgba(255, 200, 140, ${0.03 + heat * 0.04})`;
+          octx.fillRect(x + 12, y + 10, 4, 2);
+          octx.fillRect(x + 38, y + 18, 3, 2);
+        }
       }
     }
 
-    // Industrial steel framing & archways
+    // 3. Glowing orange kiln furnace arches (left, right, and rear-center)
+    const furnaces = [
+      { x: 155, y: H - 110, w: 150, h: 175 },
+      { x: W - 155, y: H - 110, w: 150, h: 175 },
+      { x: CX, y: H - 95, w: 230, h: 155 },
+    ];
+
+    for (const f of furnaces) {
+      octx.save();
+      octx.translate(f.x, f.y);
+
+      // Stone arch surround
+      octx.fillStyle = "#2a1711";
+      octx.beginPath();
+      octx.arc(0, -f.h * 0.25, f.w * 0.56, Math.PI, 0);
+      octx.lineTo(f.w * 0.56, f.h * 0.45);
+      octx.lineTo(-f.w * 0.56, f.h * 0.45);
+      octx.closePath();
+      octx.fill();
+      octx.lineWidth = 4;
+      octx.strokeStyle = "#563426";
+      octx.stroke();
+
+      // Glowing orange kiln interior
+      const fireGrad = octx.createRadialGradient(0, 10, 8, 0, 0, f.w * 0.52);
+      fireGrad.addColorStop(0, "#fff3b0");
+      fireGrad.addColorStop(0.32, "#ff9e00");
+      fireGrad.addColorStop(0.7, "#e85d04");
+      fireGrad.addColorStop(1, "#370617");
+      octx.fillStyle = fireGrad;
+      octx.beginPath();
+      octx.arc(0, -f.h * 0.22, f.w * 0.44, Math.PI, 0);
+      octx.lineTo(f.w * 0.44, f.h * 0.4);
+      octx.lineTo(-f.w * 0.44, f.h * 0.4);
+      octx.closePath();
+      octx.fill();
+
+      // Cast-iron furnace grate bars
+      octx.strokeStyle = "rgba(22, 10, 8, 0.78)";
+      octx.lineWidth = 4;
+      for (let gx = -f.w * 0.3; gx <= f.w * 0.3; gx += 22) {
+        octx.beginPath();
+        octx.moveTo(gx, -f.h * 0.32);
+        octx.lineTo(gx, f.h * 0.38);
+        octx.stroke();
+      }
+      octx.restore();
+    }
+
+    // 4. Side-view stone platforms (floor plinth & side ledges)
+    function drawStonePlatform(px, py, pw, ph) {
+      // Drop shadow
+      octx.fillStyle = "rgba(0, 0, 0, 0.55)";
+      octx.fillRect(px + 6, py + 8, pw, ph);
+
+      const stoneGrad = octx.createLinearGradient(px, py, px, py + ph);
+      stoneGrad.addColorStop(0, "#5c473e");
+      stoneGrad.addColorStop(0.2, "#42312b");
+      stoneGrad.addColorStop(1, "#241915");
+      octx.fillStyle = stoneGrad;
+      octx.fillRect(px, py, pw, ph);
+
+      // Top rim highlight
+      octx.fillStyle = "rgba(255, 190, 120, 0.22)";
+      octx.fillRect(px, py, pw, 4);
+      octx.strokeStyle = "#1b110e";
+      octx.lineWidth = 2;
+      octx.strokeRect(px, py, pw, ph);
+
+      // Chiseled stone joints
+      octx.strokeStyle = "rgba(20, 12, 10, 0.5)";
+      for (let sx = px + 60; sx < px + pw - 20; sx += 64) {
+        octx.beginPath();
+        octx.moveTo(sx, py + 4);
+        octx.lineTo(sx, py + ph - 2);
+        octx.stroke();
+      }
+    }
+
+    // Main kiln floor stone platform & side work ledges
+    drawStonePlatform(24, H - 62, W - 48, 38);
+    drawStonePlatform(32, H - 220, 175, 22);
+    drawStonePlatform(W - 207, H - 220, 175, 22);
+
+    // 5. Metal supports (vertical stanchions, overhead gantry & diagonal braces)
+    octx.strokeStyle = "#3a2822";
+    octx.lineWidth = 10;
+    // Vertical side stanchions
+    const stanchions = [56, 235, W - 235, W - 56];
+    for (const sx of stanchions) {
+      octx.beginPath();
+      octx.moveTo(sx, 26);
+      octx.lineTo(sx, H - 62);
+      octx.stroke();
+
+      octx.strokeStyle = "#6b4738";
+      octx.lineWidth = 2;
+      octx.beginPath();
+      octx.moveTo(sx - 3, 26);
+      octx.lineTo(sx - 3, H - 62);
+      octx.stroke();
+      octx.strokeStyle = "#3a2822";
+      octx.lineWidth = 10;
+    }
+
+    // Overhead gantry beam
+    octx.fillStyle = "#2b1c17";
+    octx.fillRect(24, 86, W - 48, 18);
+    octx.strokeStyle = "#5c3b2e";
+    octx.lineWidth = 2;
+    octx.strokeRect(24, 86, W - 48, 18);
+
+    // Diagonal truss braces
+    octx.strokeStyle = "#482e25";
+    octx.lineWidth = 6;
+    octx.beginPath();
+    octx.moveTo(56, 104);
+    octx.lineTo(235, 195);
+    octx.moveTo(W - 56, 104);
+    octx.lineTo(W - 235, 195);
+    octx.stroke();
+
+    // Industrial outer frame & corner rivets
     octx.strokeStyle = "#3c2922";
     octx.lineWidth = 14;
     octx.strokeRect(18, 18, W - 36, H - 36);
-
     octx.strokeStyle = "#623d2d";
     octx.lineWidth = 3;
     octx.strokeRect(24, 24, W - 48, H - 48);
 
-    // Corner rivets
     const rivets = [
       [38, 38],
       [W - 38, 38],
@@ -210,10 +344,10 @@
       octx.stroke();
     }
 
-    // Darken outer vignette
-    const vig = octx.createRadialGradient(CX, CY, 230, CX, CY, 700);
+    // Atmospheric vignette
+    const vig = octx.createRadialGradient(CX, CY, 250, CX, CY, 710);
     vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, "rgba(0,0,0,0.68)");
+    vig.addColorStop(1, "rgba(0,0,0,0.65)");
     octx.fillStyle = vig;
     octx.fillRect(0, 0, W, H);
 
@@ -652,16 +786,49 @@
   }
 
   function drawCentrifuge() {
-    // Outer industrial housing ring
     ctx.save();
     ctx.translate(CX, CY);
 
+    // Ambient drop shadow behind the centrifuge housing
     ctx.beginPath();
-    ctx.arc(0, 0, 295, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(22, 12, 9, 0.72)";
+    ctx.arc(6, 10, 312, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
     ctx.fill();
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = "#4d2f22";
+
+    // Outer segmented ceramic collector ring
+    const collectorR = 304;
+    ctx.beginPath();
+    ctx.arc(0, 0, collectorR, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(22, 12, 9, 0.78)";
+    ctx.fill();
+    ctx.lineWidth = 16;
+    ctx.strokeStyle = "#3f261c";
+    ctx.stroke();
+
+    // Segmented ceramic collector tiles & brass clamps
+    const segments = 16;
+    for (let i = 0; i < segments; i++) {
+      const a0 = (i / segments) * Math.PI * 2 + 0.03;
+      const a1 = ((i + 1) / segments) * Math.PI * 2 - 0.03;
+      ctx.beginPath();
+      ctx.arc(0, 0, collectorR, a0, a1);
+      ctx.strokeStyle = i % 2 === 0 ? "#8a5239" : "#6c3f2c";
+      ctx.lineWidth = 8;
+      ctx.stroke();
+
+      // Brass/copper collector clamp
+      const ca = (i / segments) * Math.PI * 2;
+      ctx.fillStyle = "#d49b4b";
+      ctx.beginPath();
+      ctx.arc(Math.cos(ca) * collectorR, Math.sin(ca) * collectorR, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Inner-rim furnace glow on the collector ring
+    ctx.beginPath();
+    ctx.arc(0, 0, 290, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255, 145, 50, 0.32)";
+    ctx.lineWidth = 3;
     ctx.stroke();
 
     // Rotating spokes
