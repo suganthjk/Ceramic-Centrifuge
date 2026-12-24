@@ -670,6 +670,8 @@
     spawnTimer: 1.2,
     vessels: [],
     nextRingIndex: 0,
+    wiper: 0.5, // 0..1 sliding potentiometer position
+    draggingWiper: false,
   };
 
   function resetGame() {
@@ -847,12 +849,13 @@
       game.targetRpm = Math.max(30, game.targetRpm - 85 * dt);
     }
     if (input.keys.has("KeyW") || input.keys.has("ArrowUp")) {
-      game.kilnTemp = Math.min(1200, game.kilnTemp + 240 * dt);
+      game.wiper = Math.max(0, game.wiper - 0.55 * dt);
     }
     if (input.keys.has("KeyS") || input.keys.has("ArrowDown")) {
-      game.kilnTemp = Math.max(520, game.kilnTemp - 240 * dt);
+      game.wiper = Math.min(1, game.wiper + 0.55 * dt);
       if (Math.random() < 0.15) sfx.vent();
     }
+    updatePotentiometer(dt);
 
     game.rpm += (game.targetRpm - game.rpm) * Math.min(1, dt * 8);
     const omega = (game.rpm / 60) * Math.PI * 0.65;
@@ -952,8 +955,9 @@
       ctx.fill();
     }
 
-    // 5. Central Ceramic Centrifuge Rotor
+    // 5. Central Ceramic Centrifuge Rotor & Vent-Steam Potentiometer
     drawCentrifuge();
+    drawPotentiometerMachine();
 
     // 6. Vessels on the Centrifuge
     for (const v of game.vessels) {
@@ -986,6 +990,156 @@
     if (game.state === STATES.MENU) drawMenuOverlay();
     else if (game.state === STATES.PAUSED) drawPausedOverlay();
     else if (game.state === STATES.GAMEOVER) drawGameOverOverlay();
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // Vent-Steam Potentiometer Machine
+  // =========================================================================
+  const POT = {
+    x: 42,
+    y: 120,
+    w: 170,
+    h: 340,
+    trackX: 98,
+    trackTop: 172,
+    trackBottom: 378,
+  };
+
+  function updatePotentiometer(dt) {
+    const trackLen = POT.trackBottom - POT.trackTop;
+    // Mouse drag on the sliding wiper track
+    if (input.mouse.down) {
+      const nearX = Math.abs(input.mouse.x - POT.trackX) < 38;
+      const inY = input.mouse.y >= POT.trackTop - 16 && input.mouse.y <= POT.trackBottom + 16;
+      if (game.draggingWiper || (nearX && inY)) {
+        game.draggingWiper = true;
+        const norm = (input.mouse.y - POT.trackTop) / trackLen;
+        game.wiper = Math.max(0, Math.min(1, norm));
+      }
+    } else {
+      game.draggingWiper = false;
+    }
+
+    // Sync kilnTemp smoothly with wiper position (higher wiper = more steam/heat)
+    const targetTemp = 520 + (1 - game.wiper) * 680;
+    game.kilnTemp += (targetTemp - game.kilnTemp) * Math.min(1, dt * 6);
+  }
+
+  function drawPotentiometerMachine() {
+    const { x, y, w, h, trackX, trackTop, trackBottom } = POT;
+    const trackLen = trackBottom - trackTop;
+    const wiperY = trackTop + game.wiper * trackLen;
+    const outA = Math.round((1 - game.wiper) * 100);
+    const outB = 100 - outA;
+
+    ctx.save();
+
+    // Machine housing shadow & ceramic-clad steel body
+    ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+    ctx.fillRect(x + 6, y + 8, w, h);
+
+    ctx.fillStyle = "#221512";
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = "#6b4433";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, y, w, h);
+
+    // Header plate
+    ctx.fillStyle = "#331e18";
+    ctx.fillRect(x + 6, y + 6, w - 12, 28);
+    ctx.font = "bold 11px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffb703";
+    ctx.fillText("STEAM POTENTIOMETER", x + w / 2, y + 24);
+
+    // Resistive ceramic-copper track
+    ctx.fillStyle = "#140b09";
+    ctx.fillRect(trackX - 8, trackTop - 6, 16, trackLen + 12);
+    const trackGrad = ctx.createLinearGradient(0, trackTop, 0, trackBottom);
+    trackGrad.addColorStop(0, "#ff7b00");
+    trackGrad.addColorStop(0.5, "#b86b35");
+    trackGrad.addColorStop(1, "#4cc9f0");
+    ctx.fillStyle = trackGrad;
+    ctx.fillRect(trackX - 3, trackTop, 6, trackLen);
+
+    // Scale tick marks
+    ctx.strokeStyle = "rgba(246, 234, 220, 0.35)";
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i <= 10; i++) {
+      const ty = trackTop + (i / 10) * trackLen;
+      ctx.beginPath();
+      ctx.moveTo(trackX - 16, ty);
+      ctx.lineTo(trackX - 10, ty);
+      ctx.stroke();
+    }
+
+    // Electrical Terminals (+V IN at top, GND at bottom)
+    const terminals = [
+      { tx: trackX, ty: trackTop - 16, label: "+V IN", color: "#ff9e00" },
+      { tx: trackX, ty: trackBottom + 18, label: "GND", color: "#8ecae6" },
+    ];
+    for (const t of terminals) {
+      // Ceramic insulator collar
+      ctx.fillStyle = "#d4a373";
+      ctx.beginPath();
+      ctx.arc(t.tx, t.ty, 9, 0, Math.PI * 2);
+      ctx.fill();
+      // Brass binding post
+      ctx.fillStyle = t.color;
+      ctx.beginPath();
+      ctx.arc(t.tx, t.ty, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = "bold 10px 'Segoe UI', sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#f6eadc";
+      ctx.fillText(t.label, t.tx - 14, t.ty + 4);
+    }
+
+    // Sliding Wiper Assembly
+    ctx.fillStyle = "#5c392b";
+    ctx.fillRect(trackX - 24, wiperY - 10, 48, 20);
+    ctx.strokeStyle = "#ffb703";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(trackX - 24, wiperY - 10, 48, 20);
+
+    // Glowing contact brush
+    ctx.fillStyle = "#ffd166";
+    ctx.beginPath();
+    ctx.arc(trackX, wiperY, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Two Output Connections (OUT A: Kiln Heat, OUT B: Condenser)
+    const outputs = [
+      { ox: x + w - 22, oy: y + 115, label: "OUT A", val: `${outA}%`, color: "#ff7b00" },
+      { ox: x + w - 22, oy: y + 245, label: "OUT B", val: `${outB}%`, color: "#4cc9f0" },
+    ];
+    for (const out of outputs) {
+      // Insulated conduit from wiper to output terminal
+      ctx.strokeStyle = out.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(trackX + 24, wiperY);
+      ctx.bezierCurveTo(trackX + 46, wiperY, out.ox - 24, out.oy, out.ox, out.oy);
+      ctx.stroke();
+
+      // Output jack
+      ctx.fillStyle = "#140b09";
+      ctx.beginPath();
+      ctx.arc(out.ox, out.oy, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = out.color;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.font = "bold 10px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f6eadc";
+      ctx.fillText(out.label, out.ox, out.oy - 14);
+      ctx.fillStyle = out.color;
+      ctx.fillText(out.val, out.ox, out.oy + 22);
+    }
 
     ctx.restore();
   }
