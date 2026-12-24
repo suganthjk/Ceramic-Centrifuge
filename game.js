@@ -354,7 +354,128 @@
     return off;
   }
 
-  const kilnBackdrop = createKilnBackdrop();
+  // =========================================================================
+  // Offscreen Procedural Single-Screen Geothermal Basin Backdrop
+  // =========================================================================
+  function createGeothermalBackdrop() {
+    const off = document.createElement("canvas");
+    off.width = W;
+    off.height = H;
+    const octx = off.getContext("2d");
+
+    // 1. Volcanic sky & atmospheric haze
+    const skyGrad = octx.createLinearGradient(0, 0, 0, H);
+    skyGrad.addColorStop(0, "#120d16");
+    skyGrad.addColorStop(0.38, "#26161d");
+    skyGrad.addColorStop(0.7, "#3d1c16");
+    skyGrad.addColorStop(1, "#190c0a");
+    octx.fillStyle = skyGrad;
+    octx.fillRect(0, 0, W, H);
+
+    // 2. Distant volcanic mountain silhouettes & glowing caldera
+    octx.fillStyle = "#1c1114";
+    octx.beginPath();
+    octx.moveTo(0, H * 0.62);
+    octx.lineTo(140, H * 0.36);
+    octx.lineTo(290, H * 0.5);
+    octx.lineTo(470, H * 0.24);
+    octx.lineTo(540, H * 0.24); // volcanic crater rim
+    octx.lineTo(690, H * 0.48);
+    octx.lineTo(880, H * 0.29);
+    octx.lineTo(1060, H * 0.46);
+    octx.lineTo(W, H * 0.34);
+    octx.lineTo(W, H);
+    octx.lineTo(0, H);
+    octx.closePath();
+    octx.fill();
+
+    // Glowing magma crater & lava veins on the main volcano
+    const calderaGlow = octx.createRadialGradient(505, H * 0.24, 6, 505, H * 0.24, 150);
+    calderaGlow.addColorStop(0, "rgba(255, 190, 70, 0.75)");
+    calderaGlow.addColorStop(0.45, "rgba(255, 90, 20, 0.35)");
+    calderaGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    octx.fillStyle = calderaGlow;
+    octx.beginPath();
+    octx.arc(505, H * 0.24, 150, 0, Math.PI * 2);
+    octx.fill();
+
+    // 3. Midground volcanic ridge
+    octx.fillStyle = "#241614";
+    octx.beginPath();
+    octx.moveTo(0, H * 0.72);
+    octx.lineTo(210, H * 0.56);
+    octx.lineTo(410, H * 0.66);
+    octx.lineTo(790, H * 0.64);
+    octx.lineTo(990, H * 0.54);
+    octx.lineTo(W, H * 0.68);
+    octx.lineTo(W, H);
+    octx.lineTo(0, H);
+    octx.closePath();
+    octx.fill();
+
+    // 4. Geothermal mineral pool at the basin floor
+    const poolGrad = octx.createLinearGradient(0, H - 92, 0, H);
+    poolGrad.addColorStop(0, "#1d4e56");
+    poolGrad.addColorStop(0.45, "#153840");
+    poolGrad.addColorStop(1, "#0b1e24");
+    octx.fillStyle = poolGrad;
+    octx.fillRect(0, H - 84, W, 84);
+
+    // 5. Rocky basalt platforms (basin floor & side ledges)
+    function drawRockyPlatform(px, py, pw, ph) {
+      // Drop shadow
+      octx.fillStyle = "rgba(0, 0, 0, 0.55)";
+      octx.fillRect(px + 6, py + 8, pw, ph);
+
+      const rockGrad = octx.createLinearGradient(px, py, px, py + ph);
+      rockGrad.addColorStop(0, "#4e413b");
+      rockGrad.addColorStop(0.3, "#362b27");
+      rockGrad.addColorStop(1, "#1d1614");
+      octx.fillStyle = rockGrad;
+      octx.beginPath();
+      octx.moveTo(px + 8, py);
+      octx.lineTo(px + pw - 8, py);
+      octx.lineTo(px + pw, py + 10);
+      octx.lineTo(px + pw - 4, py + ph);
+      octx.lineTo(px + 4, py + ph);
+      octx.lineTo(px, py + 10);
+      octx.closePath();
+      octx.fill();
+
+      // Mineral/warm rim highlight
+      octx.fillStyle = "rgba(255, 175, 110, 0.18)";
+      octx.fillRect(px + 8, py, pw - 16, 3);
+
+      // Rock fissures
+      octx.strokeStyle = "rgba(15, 10, 8, 0.65)";
+      octx.lineWidth = 2;
+      for (let rx = px + 45; rx < px + pw - 25; rx += 58) {
+        octx.beginPath();
+        octx.moveTo(rx, py + 4);
+        octx.lineTo(rx - 8, py + ph * 0.55);
+        octx.lineTo(rx + 4, py + ph - 3);
+        octx.stroke();
+      }
+    }
+
+    // Main basin rocky platforms
+    drawRockyPlatform(24, H - 62, W - 48, 38);
+    drawRockyPlatform(36, H - 215, 185, 26);
+    drawRockyPlatform(W - 221, H - 215, 185, 26);
+    drawRockyPlatform(150, H - 135, 130, 20);
+    drawRockyPlatform(W - 280, H - 135, 130, 20);
+
+    // Vignette
+    const vig = octx.createRadialGradient(CX, CY, 250, CX, CY, 710);
+    vig.addColorStop(0, "rgba(0,0,0,0)");
+    vig.addColorStop(1, "rgba(0,0,0,0.6)");
+    octx.fillStyle = vig;
+    octx.fillRect(0, 0, W, H);
+
+    return off;
+  }
+
+  const kilnBackdrop = createGeothermalBackdrop();
 
   // =========================================================================
   // Particle & Floating Text Systems
@@ -410,6 +531,86 @@
     r: 1.2 + Math.random() * 2.4,
     alpha: 0.25 + Math.random() * 0.65,
   }));
+
+  // Geothermal Geysers & Steam Vents
+  const geysers = [
+    { x: 115, y: H - 62, phase: 0.2, period: 4.5, maxH: 135 },
+    { x: W - 115, y: H - 62, phase: 2.4, period: 5.2, maxH: 145 },
+    { x: 265, y: H - 62, phase: 1.1, period: 6.0, maxH: 110 },
+    { x: W - 265, y: H - 62, phase: 3.7, period: 5.6, maxH: 115 },
+  ];
+
+  const steamVents = [
+    { x: 95, y: H - 215 },
+    { x: W - 95, y: H - 215 },
+    { x: 215, y: H - 135 },
+    { x: W - 215, y: H - 135 },
+  ];
+
+  const steamPuffs = [];
+  function updateGeothermalEffects(dt) {
+    for (const v of steamVents) {
+      if (Math.random() < dt * 7.5) {
+        steamPuffs.push({
+          x: v.x + (Math.random() - 0.5) * 14,
+          y: v.y - 4,
+          vx: (Math.random() - 0.5) * 18,
+          vy: -28 - Math.random() * 26,
+          r: 6 + Math.random() * 8,
+          life: 1.4 + Math.random() * 0.8,
+          maxLife: 2.2,
+        });
+      }
+    }
+    for (let i = steamPuffs.length - 1; i >= 0; i--) {
+      const s = steamPuffs[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.r += 10 * dt;
+      s.life -= dt;
+      if (s.life <= 0) steamPuffs.splice(i, 1);
+    }
+  }
+
+  function drawGeothermalEffects() {
+    // Draw steam vent plumes
+    for (const s of steamPuffs) {
+      const a = Math.max(0, (s.life / s.maxLife) * 0.26);
+      ctx.fillStyle = `rgba(220, 238, 245, ${a})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Draw erupting geysers
+    for (const g of geysers) {
+      const cycle = ((game.time + g.phase) % g.period) / g.period;
+      // Erupt during first 35% of cycle
+      const strength = cycle < 0.35 ? Math.sin((cycle / 0.35) * Math.PI) : 0;
+      if (strength > 0.02) {
+        const h = g.maxH * strength;
+        const gGrad = ctx.createLinearGradient(g.x, g.y, g.x, g.y - h);
+        gGrad.addColorStop(0, "rgba(120, 225, 245, 0.72)");
+        gGrad.addColorStop(0.6, "rgba(210, 248, 255, 0.45)");
+        gGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+
+        ctx.fillStyle = gGrad;
+        ctx.beginPath();
+        ctx.moveTo(g.x - 10, g.y);
+        ctx.lineTo(g.x - 4 - strength * 10, g.y - h);
+        ctx.lineTo(g.x + 4 + strength * 10, g.y - h);
+        ctx.lineTo(g.x + 10, g.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Geyser mineral rim
+      ctx.fillStyle = "#5c4d45";
+      ctx.beginPath();
+      ctx.ellipse(g.x, g.y, 16, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
   function drawGear(g, angle) {
     ctx.save();
@@ -573,7 +774,8 @@
   function update(dt) {
     game.time += dt;
 
-    // Update embers regardless of state for living kiln atmosphere
+    // Update embers & geothermal effects regardless of state
+    updateGeothermalEffects(dt);
     for (const e of embers) {
       e.y += e.vy * dt;
       e.x += e.vx * dt + Math.sin(game.time * 2 + e.y * 0.02) * 8 * dt;
@@ -719,8 +921,11 @@
       ctx.translate(sx, sy);
     }
 
-    // 1. Kiln chamber backdrop
+    // 1. Geothermal basin backdrop
     ctx.drawImage(kilnBackdrop, 0, 0);
+
+    // 1b. Geysers & steam vents
+    drawGeothermalEffects();
 
     // 2. Industrial gears
     for (const g of gears) {
